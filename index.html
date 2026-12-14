@@ -1,1 +1,234 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Color Prediction Demo (Virtual Coins)</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; }
+    .app { width: 100%; max-width: 440px; min-height: 100vh; background: #1e293b; padding: 16px; }
+    .header { background: linear-gradient(135deg, #ef4444, #dc2626); padding: 16px; border-radius: 14px; text-align: center; }
+    .wallet { font-size: 26px; font-weight: 800; margin: 6px 0; }
+    .sub { font-size: 12px; opacity: 0.9; }
+    .timer-box { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 14px; border-radius: 12px; margin-top: 14px; }
+    .timer { font-size: 28px; font-weight: 800; color: #38bdf8; }
+    .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+    .btn { border: none; padding: 14px 8px; border-radius: 10px; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+    .green { background: #16a34a; }
+    .violet { background: #9333ea; }
+    .red { background: #dc2626; }
+    .numbers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+    .num-btn { background: #334155; color: #fff; border: 1px solid #475569; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .bet-bar { display: flex; gap: 8px; margin-top: 14px; }
+    .chip { flex: 1; background: #334155; color: #fff; border: 1px solid #64748b; padding: 8px; border-radius: 8px; cursor: pointer; }
+    .chip.active { background: #38bdf8; color: #0f172a; font-weight: 700; border-color: #38bdf8; }
+    .status { margin-top: 12px; padding: 10px; background: #0f172a; border-radius: 8px; font-size: 14px; text-align: center; color: #fbbf24; }
+    .history { margin-top: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; }
+    th, td { padding: 8px; border-bottom: 1px solid #334155; }
+    .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin: 0 2px; }
+    .admin-toggle { margin-top: 24px; text-align: center; }
+    .admin-toggle button { background: transparent; border: 1px dashed #64748b; color: #94a3b8; padding: 6px 12px; border-radius: 6px; font-size: 12px; }
+    .admin-panel { display: none; margin-top: 12px; background: #0f172a; border: 1px solid #38bdf8; padding: 14px; border-radius: 12px; }
+    .admin-panel h4 { margin: 0 0 10px; color: #38bdf8; }
+    .admin-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .admin-row input, .admin-row select { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff; }
+    .admin-row button { background: #38bdf8; color: #0f172a; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="sub">वर्चुअल कॉइन्स वॉलेट (केवल मनोरंजन के लिए)</div>
+      <div class="wallet">🪙 <span id="balance">1000</span> Coins</div>
+      <div class="sub">कोई असली पैसा शामिल नहीं है</div>
+    </div>
+
+    <div class="timer-box">
+      <div>
+        <div class="sub">राउंड नंबर</div>
+        <div style="font-weight:700; font-size:18px;" id="period">#2026001</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="sub">अगला रिज़ल्ट</div>
+        <div class="timer" id="timer">00:30</div>
+      </div>
+    </div>
+
+    <div class="bet-bar">
+      <button class="chip active" onclick="setBetAmount(10, this)">10</button>
+      <button class="chip" onclick="setBetAmount(50, this)">50</button>
+      <button class="chip" onclick="setBetAmount(100, this)">100</button>
+      <button class="chip" onclick="setBetAmount(500, this)">500</button>
+    </div>
+
+    <div class="colors">
+      <button class="btn green" onclick="placeBet('Green')">Green (2x)</button>
+      <button class="btn violet" onclick="placeBet('Violet')">Violet (4.5x)</button>
+      <button class="btn red" onclick="placeBet('Red')">Red (2x)</button>
+    </div>
+
+    <div class="numbers" id="numGrid"></div>
+
+    <div class="status" id="status">कोई भी रंग या नंबर चुनकर वर्चुअल कॉइन्स लगाएं</div>
+
+    <div class="history">
+      <div style="font-weight:700; margin-bottom:8px;">पिछले रिज़ल्ट्स</div>
+      <table>
+        <thead>
+          <tr><th>राउंड</th><th>नंबर</th><th>रंग</th></tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+
+    <div class="admin-toggle">
+      <button onclick="openAdmin()">⚙️ Admin Control</button>
+    </div>
+
+    <div class="admin-panel" id="adminPanel">
+      <h4>Admin Control Panel</h4>
+      <div class="admin-row">
+        <select id="nextNumSelect">
+          <option value="auto">अगला रिज़ल्ट: Auto (Random)</option>
+          <option value="0">0 (Red + Violet)</option>
+          <option value="1">1 (Green)</option>
+          <option value="2">2 (Red)</option>
+          <option value="3">3 (Green)</option>
+          <option value="4">4 (Red)</option>
+          <option value="5">5 (Green + Violet)</option>
+          <option value="6">6 (Red)</option>
+          <option value="7">7 (Green)</option>
+          <option value="8">8 (Red)</option>
+          <option value="9">9 (Green)</option>
+        </select>
+        <button onclick="setNextResult()">Set</button>
+      </div>
+      <div class="admin-row">
+        <input type="number" id="customCoins" placeholder="नया बैलेंस लिखें (जैसे 5000)" />
+        <button onclick="updateCoins()">Coins सेट करें</button>
+      </div>
+      <div class="sub" id="adminNote" style="color:#38bdf8;">मोड: Auto (Random)</div>
+    </div>
+  </div>
+
+  <script>
+    let balance = 1000;
+    let betAmount = 10;
+    let timeLeft = 30;
+    let period = 2026001;
+    let currentBets = [];
+    let forcedNumber = null;
+
+    const numGrid = document.getElementById('numGrid');
+    for (let i = 0; i <= 9; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'num-btn';
+      btn.innerText = i;
+      btn.onclick = () => placeBet(i.toString());
+      numGrid.appendChild(btn);
+    }
+
+    function setBetAmount(amt, el) {
+      betAmount = amt;
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function placeBet(choice) {
+      if (timeLeft <= 5) {
+        document.getElementById('status').innerText = 'आखिरी 5 सेकंड में दांव बंद है!';
+        return;
+      }
+      if (balance < betAmount) {
+        document.getElementById('status').innerText = 'कॉइन्स कम हैं! Admin से बढ़ाएं।';
+        return;
+      }
+      balance -= betAmount;
+      currentBets.push({ choice, amount: betAmount });
+      updateUI();
+      document.getElementById('status').innerText = `आपने ${choice} पर ${betAmount} कॉइन्स लगाए!`;
+    }
+
+    function getColorsForNumber(n) {
+      if (n === 0) return ['Red', 'Violet'];
+      if (n === 5) return ['Green', 'Violet'];
+      return n % 2 === 0 ? ['Red'] : ['Green'];
+    }
+
+    function resolveRound() {
+      const winNum = forcedNumber !== null ? forcedNumber : Math.floor(Math.random() * 10);
+      const winColors = getColorsForNumber(winNum);
+      let totalWon = 0;
+
+      currentBets.forEach(b => {
+        if (b.choice === winNum.toString()) totalWon += b.amount * 9;
+        else if (winColors.includes(b.choice)) {
+          totalWon += b.choice === 'Violet' ? Math.floor(b.amount * 4.5) : b.amount * 2;
+        }
+      });
+
+      balance += totalWon;
+      addHistory(period, winNum, winColors);
+
+      document.getElementById('status').innerText = totalWon > 0
+        ? `🎉 रिज़ल्ट: ${winNum} (${winColors.join('+')}) — आपने ${totalWon} कॉइन्स जीते!`
+        : `रिज़ल्ट: ${winNum} (${winColors.join('+')}) — अगली बार ट्राई करें!`;
+
+      currentBets = [];
+      forcedNumber = null;
+      document.getElementById('nextNumSelect').value = 'auto';
+      document.getElementById('adminNote').innerText = 'मोड: Auto (Random)';
+      period++;
+      timeLeft = 30;
+      updateUI();
+    }
+
+    function addHistory(p, num, colors) {
+      const tbody = document.getElementById('historyBody');
+      const dots = colors.map(c => `<span class="dot" style="background:${c === 'Green' ? '#16a34a' : c === 'Red' ? '#dc2626' : '#9333ea'}"></span>`).join('');
+      const row = `<tr><td>#${p}</td><td><b>${num}</b></td><td>${dots}</td></tr>`;
+      tbody.innerHTML = row + tbody.innerHTML;
+    }
+
+    function updateUI() {
+      document.getElementById('balance').innerText = balance;
+      document.getElementById('period').innerText = '#' + period;
+    }
+
+    setInterval(() => {
+      timeLeft--;
+      document.getElementById('timer').innerText = `00:${timeLeft < 10 ? '0' + timeLeft : timeLeft}`;
+      if (timeLeft <= 0) resolveRound();
+    }, 1000);
+
+    function openAdmin() {
+      const pass = prompt('Admin पासवर्ड डालें (डिफ़ॉल्ट: 1234):');
+      if (pass === '1234') {
+        document.getElementById('adminPanel').style.display = 'block';
+      } else if (pass !== null) {
+        alert('गलत पासवर्ड!');
+      }
+    }
+
+    function setNextResult() {
+      const val = document.getElementById('nextNumSelect').value;
+      forcedNumber = val === 'auto' ? null : parseInt(val, 10);
+      document.getElementById('adminNote').innerText = forcedNumber === null
+        ? 'मोड: Auto (Random)'
+        : `सेट किया गया अगला नंबर: ${forcedNumber}`;
+    }
+
+    function updateCoins() {
+      const val = parseInt(document.getElementById('customCoins').value, 10);
+      if (!isNaN(val) && val >= 0) {
+        balance = val;
+        updateUI();
+        document.getElementById('customCoins').value = '';
+      }
+    }
+  </script>
+</body>
+</html>
 
